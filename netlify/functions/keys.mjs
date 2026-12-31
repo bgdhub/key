@@ -1,4 +1,4 @@
-import { getStore } from "@netlify/blobs";
+import { getStore, connectLambda } from "@netlify/blobs";
 import crypto from "node:crypto";
 
 const STORE_NAME = "key-manager-store";
@@ -54,6 +54,7 @@ function generateKeyCode(prefix = "TEDDY") {
 }
 
 export async function handler(event) {
+  try { connectLambda(event); } catch {}
   if (event.httpMethod === "OPTIONS") {
     return json(204, {});
   }
