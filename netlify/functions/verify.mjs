@@ -1,4 +1,4 @@
-import { getStore } from "@netlify/blobs";
+import { getStore, connectLambda } from "@netlify/blobs";
 
 const STORE_NAME = "key-manager-store";
 const KEYS_BLOB = "keys.json";
@@ -34,6 +34,7 @@ function json(statusCode, body) {
 }
 
 export async function handler(event) {
+  try { connectLambda(event); } catch {}
   const keyCode = (event.queryStringParameters?.key || "").trim();
   const hwid = (event.queryStringParameters?.hwid || "").trim();
 
