@@ -1,0 +1,9 @@
+{
+  "name": "key-manager-netlify",
+  "version": "1.0.0",
+  "description": "Web quản lý, tạo key và chỉnh thời gian key hỗ trợ Netlify Functions & Blobs",
+  "type": "module",
+  "dependencies": {
+    "@netlify/blobs": "^8.1.0"
+  }
+}
