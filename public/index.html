@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Key Manager — Netlify</title>
+  <style>
+    :root {
+      --bg: #0e0e13;
+      --card: #16161e;
+      --input: #1e1e28;
+      --border: #2a2a38;
+      --accent: #8b5cf6;
+      --accent-hover: #7c3aed;
+      --text: #f4f4f8;
+      --muted: #9ca3af;
+      --danger: #ef4444;
+      --success: #22c55e;
+      --warn: #f59e0b;
+    }
+    * { box-sizing: border-box; font-family: Inter, system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); min-height: 100vh; }
+    .container { max-width: 1100px; margin: 0 auto; padding: 24px 16px; }
+    .header { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 20px; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .logo { width: 38px; height: 38px; border-radius: 10px; background: linear-gradient(135deg, #a855f7, #6d28d9); display: grid; place-items: center; font-weight: 800; font-size: 18px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 16px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; }
+    .stat-label { font-size: 12px; color: var(--muted); }
+    .stat-val { font-size: 24px; font-weight: 700; margin-top: 4px; }
+    .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+    input, select { background: var(--input); border: 1px solid var(--border); color: var(--text); padding: 9px 12px; border-radius: 8px; font-size: 13px; outline: none; }
+    input:focus, select:focus { border-color: var(--accent); }
+    button { background: var(--accent); color: #fff; border: none; padding: 9px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; transition: 0.15s; }
+    button:hover { background: var(--accent-hover); }
+    button.ghost { background: var(--input); border: 1px solid var(--border); color: var(--text); }
+    button.ghost:hover { background: #282836; }
+    button.danger { background: rgba(239, 68, 68, 0.15); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.3); }
+    button.danger:hover { background: rgba(239, 68, 68, 0.28); }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 11px 10px; border-bottom: 1px solid var(--border); }
+    th { color: var(--muted); font-weight: 600; font-size: 12px; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; display: inline-block; }
+    .b-active { background: rgba(34, 197, 94, 0.15); color: #86efac; }
+    .b-expired { background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
+    .b-disabled { background: rgba(245, 158, 11, 0.15); color: #fcd34d; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.65); display: none; place-items: center; z-index: 50; }
+    .modal { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; width: 92%; max-width: 420px; }
+    .toast { position: fixed; bottom: 20px; right: 20px; background: #1f1f2b; border: 1px solid var(--accent); padding: 10px 16px; border-radius: 10px; font-size: 13px; display: none; z-index: 60; }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="header">
+      <div class="brand">
+        <div class="logo">K</div>
+        <div>
+          <div style="font-weight:700;font-size:17px;">Key Manager</div>
+          <div style="font-size:12px;color:var(--muted);">Quản lý, tạo key & chỉnh thời gian (Netlify)</div>
+        </div>
+      </div>
+      <div class="row">
+        <input id="adminPass" type="password" placeholder="Admin Password (mặc định: admin123)" style="width:230px;" />
+        <button onclick="savePassAndLoad()">Kết nối</button>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="stat"><div class="stat-label">Tổng số Key</div><div class="stat-val" id="statTotal">0</div></div>
+      <div class="stat"><div class="stat-label">Đang hoạt động</div><div class="stat-val" id="statActive" style="color:var(--success)">0</div></div>
+      <div class="stat"><div class="stat-label">Hết hạn / Tắt</div><div class="stat-val" id="statExpired" style="color:var(--danger)">0</div></div>
+    </div>
+
+    <div class="card">
+      <div style="font-weight:600;margin-bottom:12px;">Tạo Key mới</div>
+      <div class="row">
+        <input id="newKeyCode" placeholder="Mã key (để trống = tự tạo)" style="flex:1;min-width:180px;" />
+        <select id="durationPreset" onchange="toggleCustomDuration()">
+          <option value="60">1 Giờ</option>
+          <option value="720">12 Giờ</option>
+          <option value="1440" selected>1 Ngày</option>
+          <option value="10080">7 Ngày</option>
+          <option value="43200">30 Ngày</option>
+          <option value="0">Vĩnh viễn (Lifetime)</option>
+          <option value="custom">Tùy chỉnh (phút)...</option>
+        </select>
+        <input id="customMinutes" type="number" placeholder="Số phút" style="width:120px;display:none;" />
+        <input id="newKeyNote" placeholder="Ghi chú (vd: tên khách)" style="flex:1;min-width:150px;" />
+        <button onclick="createKey()">+ Tạo Key</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:12px;">
+        <div style="font-weight:600;">Danh sách Key</div>
+        <input id="searchInput" placeholder="Tìm key hoặc ghi chú..." oninput="renderTable()" style="width:240px;" />
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Key</th>
+              <th>Trạng thái</th>
+              <th>Thời gian còn lại</th>
+              <th>Ghi chú</th>
+              <th>Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="keysBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal chỉnh thời gian -->
+  <div class="modal-backdrop" id="timeModal">
+    <div class="modal">
+      <div style="font-weight:700;font-size:15px;margin-bottom:12px;">Chỉnh thời gian Key</div>
+      <div class="mono" id="modalKeyName" style="color:var(--accent);margin-bottom:14px;font-size:13px;"></div>
+      <div class="row" style="margin-bottom:12px;">
+        <button class="ghost" onclick="quickAddTime(60)">+1 Giờ</button>
+        <button class="ghost" onclick="quickAddTime(1440)">+1 Ngày</button>
+        <button class="ghost" onclick="quickAddTime(10080)">+7 Ngày</button>
+        <button class="ghost" onclick="quickAddTime(-1440)">-1 Ngày</button>
+        <button class="ghost" onclick="setLifetime()">Vĩnh viễn</button>
+      </div>
+      <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">Hoặc đặt ngày hết hạn cụ thể:</div>
+      <div class="row" style="margin-bottom:16px;">
+        <input id="exactDateInput" type="datetime-local" style="flex:1;" />
+        <button onclick="saveExactDate()">Lưu</button>
+      </div>
+      <div style="text-align:right;">
+        <button class="ghost" onclick="closeModal()">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    let keysData = [];
+    let editingId = null;
+    const passInput = document.getElementById("adminPass");
+    passInput.value = localStorage.getItem("km_admin_pass") || "admin123";
+
+    function showToast(msg) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.style.display = "block";
+      setTimeout(() => (t.style.display = "none"), 2500);
+    }
+
+    function getHeaders() {
+      return {
+        "Content-Type": "application/json",
+        "x-admin-password": passInput.value || "",
+      };
+    }
+
+    function savePassAndLoad() {
+      localStorage.setItem("km_admin_pass", passInput.value || "");
+      loadKeys();
+    }
+
+    function toggleCustomDuration() {
+      const val = document.getElementById("durationPreset").value;
+      document.getElementById("customMinutes").style.display = val === "custom" ? "block" : "none";
+    }
+
+    async function loadKeys() {
+      const res = await fetch("/api/keys", { headers: getHeaders() });
+      const data = await res.json();
+      if (!res.ok) {
+        showToast(data.error || "Lỗi kết nối");
+        return;
+      }
+      keysData = data.keys || [];
+      renderTable();
+    }
+
+    async function createKey() {
+      const preset = document.getElementById("durationPreset").value;
+      const durationMinutes = preset === "custom"
+        ? Number(document.getElementById("customMinutes").value || 60)
+        : Number(preset);
+      const body = {
+        key: document.getElementById("newKeyCode").value.trim(),
+        durationMinutes,
+        lifetime: durationMinutes <= 0,
+        note: document.getElementById("newKeyNote").value.trim(),
+      };
+      const res = await fetch("/api/keys", {
+        method: "POST",
+        headers: getHeaders(),
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || "Không tạo được key");
+      document.getElementById("newKeyCode").value = "";
+      document.getElementById("newKeyNote").value = "";
+      showToast("Đã tạo key: " + data.key.key);
+      loadKeys();
+    }
+
+    function formatRemaining(expiresAt) {
+      if (!expiresAt) return "Vĩnh viễn";
+      const diff = expiresAt - Date.now();
+      if (diff <= 0) return "Đã hết hạn";
+      const mins = Math.floor(diff / 60000);
+      const days = Math.floor(mins / 1440);
+      const hours = Math.floor((mins % 1440) / 60);
+      const remMins = mins % 60;
+      if (days > 0) return `${days}d ${hours}h ${remMins}m`;
+      if (hours > 0) return `${hours}h ${remMins}m`;
+      return `${remMins}m`;
+    }
+
+    function renderTable() {
+      const q = document.getElementById("searchInput").value.toLowerCase();
+      const now = Date.now();
+      let activeCount = 0;
+      let expiredCount = 0;
+
+      const filtered = keysData.filter((k) => {
+        const isExpired = k.expiresAt && now > k.expiresAt;
+        if (k.active && !isExpired) activeCount++;
+        else expiredCount++;
+        return !q || k.key.toLowerCase().includes(q) || (k.note || "").toLowerCase().includes(q);
+      });
+
+      document.getElementById("statTotal").textContent = keysData.length;
+      document.getElementById("statActive").textContent = activeCount;
+      document.getElementById("statExpired").textContent = expiredCount;
+
+      const tbody = document.getElementById("keysBody");
+      tbody.innerHTML = filtered.map((k) => {
+        const isExpired = k.expiresAt && now > k.expiresAt;
+        let badge = `<span class="badge b-active">Hoạt động</span>`;
+        if (!k.active) badge = `<span class="badge b-disabled">Đã tắt</span>`;
+        else if (isExpired) badge = `<span class="badge b-expired">Hết hạn</span>`;
+
+        return `
+          <tr>
+            <td class="mono">${k.key}</td>
+            <td>${badge}</td>
+            <td>${formatRemaining(k.expiresAt)}</td>
+            <td>${k.note || "-"}</td>
+            <td class="actions">
+              <button class="ghost" onclick="copyKey('${k.key}')">Copy</button>
+              <button class="ghost" onclick="openTimeModal('${k.id}', '${k.key}')">Chỉnh Time</button>
+              <button class="ghost" onclick="toggleActive('${k.id}', ${!k.active})">${k.active ? "Tắt" : "Bật"}</button>
+              <button class="danger" onclick="deleteKey('${k.id}')">Xóa</button>
+            </td>
+          </tr>
+        `;
+      }).join("");
+    }
+
+    function copyKey(key) {
+      navigator.clipboard.writeText(key);
+      showToast("Đã copy: " + key);
+    }
+
+    async function toggleActive(id, active) {
+      await fetch("/api/keys", {
+        method: "PATCH",
+        headers: getHeaders(),
+        body: JSON.stringify({ id, active }),
+      });
+      loadKeys();
+    }
+
+    async function deleteKey(id) {
+      await fetch("/api/keys", {
+        method: "DELETE",
+        headers: getHeaders(),
+        body: JSON.stringify({ id }),
+      });
+      showToast("Đã xóa key");
+      loadKeys();
+    }
+
+    function openTimeModal(id, keyName) {
+      editingId = id;
+      document.getElementById("modalKeyName").textContent = keyName;
+      document.getElementById("timeModal").style.display = "grid";
+    }
+    function closeModal() {
+      document.getElementById("timeModal").style.display = "none";
+    }
+
+    async function quickAddTime(addMinutes) {
+      await fetch("/api/keys", {
+        method: "PATCH",
+        headers: getHeaders(),
+        body: JSON.stringify({ id: editingId, action: "add_time", addMinutes }),
+      });
+      showToast("Đã cập nhật thời gian");
+      closeModal();
+      loadKeys();
+    }
+
+    async function setLifetime() {
+      await fetch("/api/keys", {
+        method: "PATCH",
+        headers: getHeaders(),
+        body: JSON.stringify({ id: editingId, action: "set_lifetime" }),
+      });
+      showToast("Đã đặt Vĩnh viễn");
+      closeModal();
+      loadKeys();
+    }
+
+    async function saveExactDate() {
+      const val = document.getElementById("exactDateInput").value;
+      if (!val) return;
+      const ts = new Date(val).getTime();
+      await fetch("/api/keys", {
+        method: "PATCH",
+        headers: getHeaders(),
+        body: JSON.stringify({ id: editingId, expiresAt: ts }),
+      });
+      showToast("Đã lưu ngày hết hạn");
+      closeModal();
+      loadKeys();
+    }
+
+    loadKeys();
+  </script>
+</body>
+</html>
