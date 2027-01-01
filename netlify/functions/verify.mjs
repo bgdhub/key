@@ -13,15 +13,6 @@ async function loadKeys() {
   }
 }
 
-async function saveKeys(keys) {
-  try {
-    const store = getStore(STORE_NAME);
-    await store.setJSON(KEYS_BLOB, keys);
-  } catch {
-    // ignore in local fallback
-  }
-}
-
 function json(statusCode, body) {
   return {
     statusCode,
@@ -36,7 +27,6 @@ function json(statusCode, body) {
 export async function handler(event) {
   try { connectLambda(event); } catch {}
   const keyCode = (event.queryStringParameters?.key || "").trim();
-  const hwid = (event.queryStringParameters?.hwid || "").trim();
 
   if (!keyCode) {
     return json(400, { valid: false, reason: "missing_key" });
@@ -53,15 +43,6 @@ export async function handler(event) {
   }
   if (found.expiresAt && Date.now() > found.expiresAt) {
     return json(403, { valid: false, reason: "expired", expiresAt: found.expiresAt });
-  }
-
-  if (hwid) {
-    if (!found.hwid) {
-      found.hwid = hwid;
-      await saveKeys(keys);
-    } else if (found.hwid !== hwid) {
-      return json(403, { valid: false, reason: "hwid_mismatch" });
-    }
   }
 
   return json(200, {
